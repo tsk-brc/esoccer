@@ -4,7 +4,7 @@ require 'rails_helper'
 
 RSpec.describe 'Results' do
   def listed_rows
-    Nokogiri::HTML(response.body).css('table.list tbody tr').map do |tr|
+    response.parsed_body.css('table.list tbody tr').map do |tr|
       tr.css('td').map { |td| td.text.strip }
     end
   end
@@ -20,7 +20,7 @@ RSpec.describe 'Results' do
 
       get results_path
       expect(response).to have_http_status(:ok)
-      expect(listed_rows.map { |row| row[1] }).to eq(%w[Newer Older])
+      expect(listed_rows.pluck(1)).to eq(%w[Newer Older])
     end
 
     it 'shows 20 results per page' do
@@ -63,7 +63,7 @@ RSpec.describe 'Results' do
       create_list(:result, 21, player1_name: 'Bian')
 
       get search_results_path(q: { player1_name_or_player2_name_cont: 'Bian' })
-      href = Nokogiri::HTML(response.body).at_css('a[href*="page=2"]')['href']
+      href = response.parsed_body.at_css('a[href*="page=2"]')['href']
       expect(URI.decode_www_form(URI(href).query).to_h)
         .to include('page' => '2', 'q[player1_name_or_player2_name_cont]' => 'Bian')
     end

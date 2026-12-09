@@ -26,7 +26,7 @@ RSpec.describe 'Players' do
     end
 
     def cool_table(number)
-      tables = Nokogiri::HTML(response.body).css('table')
+      tables = response.parsed_body.css('table')
       rows = tables[number - 1].css('tr').map { |tr| tr.css('th, td').map { |cell| cell.text.strip } }
       {
         records: rows[2].each_slice(3).to_a,
@@ -64,7 +64,7 @@ RSpec.describe 'Players' do
     end
 
     it 'shows a table for each of the three cools' do
-      expect(Nokogiri::HTML(response.body).css('table').size).to eq(3)
+      expect(response.parsed_body.css('table').size).to eq(3)
     end
 
     # 試合が無い試合番号は計算せず整数の0を入れているので、0.0ではなく0と表示される

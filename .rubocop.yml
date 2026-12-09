@@ -1,3 +1,17 @@
+plugins:
+  - rubocop-rails
+  - rubocop-rspec
+  - rubocop-factory_bot
+
+AllCops:
+  TargetRubyVersion: 4.0
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "bin/**/*"
+    - "db/schema.rb"
+    - "vendor/**/*"
+
 Style/Documentation:
   Enabled: false
 Metrics/MethodLength:
@@ -8,3 +22,20 @@ Metrics/AbcSize:
   Enabled: false
 Metrics/ClassLength:
   Enabled: false
+
+# 適用済みのマイグレーションは書き換えないので、既存のファイルだけ対象外にする
+Rails/NotNullColumn:
+  Exclude:
+    - "db/migrate/2022*.rb"
+Rails/BulkChangeTable:
+  Exclude:
+    - "db/migrate/2022*.rb"
+
+RSpec/MultipleExpectations:
+  Max: 5
+RSpec/ExampleLength:
+  Max: 15
+
+# 1ページ20件のページ送りを確かめるのに21件要る
+FactoryBot/ExcessiveCreateList:
+  MaxAmount: 21
