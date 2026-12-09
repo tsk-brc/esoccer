@@ -34,3 +34,4 @@
 /db/csv/matches/*.csv
 /db/csv/tournaments/*.csv
 /app/assets/images/*.png
+/coverage
