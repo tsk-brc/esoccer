@@ -23,6 +23,16 @@
 #
 
 class Result < ApplicationRecord
+  # qパラメータで指定された列はそのまま検索条件になるので、検索フォームにある列だけ許可する
+  def self.ransackable_attributes(_auth_object = nil)
+    %w[player1_name player2_name player1_team player2_team]
+  end
+
+  # 関連の検索は使わないが、定義しないとransackがエラーにする
+  def self.ransackable_associations(_auth_object = nil)
+    []
+  end
+
   scope :player1_won_count, lambda { |player_name|
     where('player1_name = ? AND player1_fulltime_score > player2_fulltime_score', player_name)
   }
