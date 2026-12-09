@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: bin/rubocop
+      # bin/brakemanは--ensure-latest付きで、新しいBrakemanが出ると更新するまで落ちるので、CIでは付けずに実行する
+      - run: bundle exec brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+      - run: bin/bundler-audit
+
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      line: ${{ steps.coverage.outputs.line }}
+      branch: ${{ steps.coverage.outputs.branch }}
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RAILS_ENV: test
+      # database.ymlはsocketで接続する設定なので、ホストを127.0.0.1にしてTCPでつなぐ。localhostだとsocketを探しにいく
+      DATABASE_URL: mysql2://root@127.0.0.1:3306/esoccer_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: bin/rails db:setup
+      - run: bundle exec rspec
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: coverage/
+      - name: Write coverage to job summary
+        id: coverage
+        if: ${{ !cancelled() && hashFiles('coverage/.last_run.json') != '' }}
+        run: |
+          ruby -rjson -e '
+            result = JSON.parse(File.read("coverage/.last_run.json"))["result"]
+            File.write(ENV["GITHUB_OUTPUT"], "line=#{result["line"]}\nbranch=#{result["branch"]}\n", mode: "a")
+            puts "## カバレッジ", "", "| 種類 | カバレッジ |", "|---|---|"
+            puts "| 行 | #{result["line"]}% |", "| 分岐 | #{result["branch"]}% |", ""
+            puts "詳しいレポートは、このページのArtifactsの`coverage`からダウンロードできます。"
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+  coverage-comment:
+    needs: test
+    # フォークからのPRではトークンが読み取り専用でコメントを書けないため、このリポジトリのブランチからのPRに限る
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && needs.test.outputs.line != ''
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    # testジョブはPRのコードやgemを実行するので、書き込みの権限はコメントを書くだけのこのジョブに分ける
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post coverage comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LINE: ${{ needs.test.outputs.line }}
+          BRANCH: ${{ needs.test.outputs.branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- coverage-report -->'
+          body=$(printf '%s\n' "$marker" '## カバレッジ' '' '| 種類 | カバレッジ |' '|---|---|' \
+            "| 行 | ${LINE}% |" "| 分岐 | ${BRANCH}% |" '' \
+            "詳しいレポートは、[CIの実行結果](${RUN_URL})のArtifactsの\`coverage\`からダウンロードできます。")
+          # pushのたびにコメントが増えないよう、前に書いたコメントがあれば書き換える
+          id=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${id}" -f body="$body" > /dev/null
+          else
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" > /dev/null
+          fi
