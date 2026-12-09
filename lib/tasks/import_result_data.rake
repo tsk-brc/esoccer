@@ -6,12 +6,12 @@ namespace :import do
   task result_data: :environment do
     puts 'データを取り込む日付を指定してください(例:20220101)'
     target_date = $stdin.gets.chomp!
-    path = File.join Rails.root, "db/csv/matches/#{target_date}.csv"
+    path = Rails.root.join "db/csv/matches/#{target_date}.csv"
     list = []
     CSV.foreach(path, headers: true) do |row|
       list << {
         # statistcis centerのデータは日本時間と7時間差があるので合わせる
-        match_date: Time.parse(row['match_date']) + 7 * 60 * 60,
+        match_date: Time.zone.parse(row['match_date']) + (7 * 60 * 60),
         player1_name: row['player1_name'],
         player2_name: row['player2_name'],
         player1_team: row['player1_team'],

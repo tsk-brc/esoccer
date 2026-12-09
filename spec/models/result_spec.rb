@@ -28,66 +28,60 @@ RSpec.describe Result do
 
   describe 'won, lost and drew scopes' do
     it 'returns the matches the player won, lost or drew on each side' do
-      won1 = as_player1(bian: 2, opponent: 1)
-      lost1 = as_player1(bian: 0, opponent: 1)
-      drew1 = as_player1(bian: 1, opponent: 1)
-      won2 = as_player2(bian: 3, opponent: 0)
-      lost2 = as_player2(bian: 0, opponent: 2)
-      drew2 = as_player2(bian: 0, opponent: 0)
+      expected = {
+        player1_won_count: [as_player1(bian: 2, opponent: 1)],
+        player1_lost_count: [as_player1(bian: 0, opponent: 1)],
+        player1_drew_count: [as_player1(bian: 1, opponent: 1)],
+        player2_won_count: [as_player2(bian: 3, opponent: 0)],
+        player2_lost_count: [as_player2(bian: 0, opponent: 2)],
+        player2_drew_count: [as_player2(bian: 0, opponent: 0)]
+      }
       create(:result, player1_fulltime_score: 1, player2_fulltime_score: 0)
 
-      aggregate_failures do
-        expect(described_class.player1_won_count('Bian')).to contain_exactly(won1)
-        expect(described_class.player1_lost_count('Bian')).to contain_exactly(lost1)
-        expect(described_class.player1_drew_count('Bian')).to contain_exactly(drew1)
-        expect(described_class.player2_won_count('Bian')).to contain_exactly(won2)
-        expect(described_class.player2_lost_count('Bian')).to contain_exactly(lost2)
-        expect(described_class.player2_drew_count('Bian')).to contain_exactly(drew2)
-      end
+      actual = expected.keys.index_with { |scope| described_class.public_send(scope, 'Bian').to_a }
+      expect(actual).to eq(expected)
     end
   end
 
   describe 'won, lost and drew scopes for a season match' do
-    it 'returns only the matches with the season and match number on the player side' do
-      won1 = as_player1(bian: 2, opponent: 1)
-      lost1 = as_player1(bian: 0, opponent: 1)
-      drew1 = as_player1(bian: 1, opponent: 1)
-      won2 = as_player2(bian: 3, opponent: 0)
-      lost2 = as_player2(bian: 0, opponent: 2)
-      drew2 = as_player2(bian: 0, opponent: 0)
+    before do
+      # 勝敗は同じで、クールか試合番号だけが違う試合
       [{ season: 1 }, { match: 4 }].each do |elsewhere|
         [[2, 1], [0, 1], [1, 1]].each do |bian, opponent|
           as_player1(bian:, opponent:, **elsewhere)
           as_player2(bian:, opponent:, **elsewhere)
         end
       end
+    end
 
-      aggregate_failures do
-        expect(described_class.season_player1_won_count('Bian', 2, 3)).to contain_exactly(won1)
-        expect(described_class.season_player1_lost_count('Bian', 2, 3)).to contain_exactly(lost1)
-        expect(described_class.season_player1_drew_count('Bian', 2, 3)).to contain_exactly(drew1)
-        expect(described_class.season_player2_won_count('Bian', 2, 3)).to contain_exactly(won2)
-        expect(described_class.season_player2_lost_count('Bian', 2, 3)).to contain_exactly(lost2)
-        expect(described_class.season_player2_drew_count('Bian', 2, 3)).to contain_exactly(drew2)
-      end
+    it 'returns only the matches with the season and match number on the player side' do
+      expected = {
+        season_player1_won_count: [as_player1(bian: 2, opponent: 1)],
+        season_player1_lost_count: [as_player1(bian: 0, opponent: 1)],
+        season_player1_drew_count: [as_player1(bian: 1, opponent: 1)],
+        season_player2_won_count: [as_player2(bian: 3, opponent: 0)],
+        season_player2_lost_count: [as_player2(bian: 0, opponent: 2)],
+        season_player2_drew_count: [as_player2(bian: 0, opponent: 0)]
+      }
+
+      actual = expected.keys.index_with { |scope| described_class.public_send(scope, 'Bian', 2, 3).to_a }
+      expect(actual).to eq(expected)
     end
   end
 
   describe 'goal scopes for a season match' do
     it 'returns the matches where the player scored or conceded on each side' do
-      scored1 = as_player1(bian: 2, opponent: 0)
-      conceded1 = as_player1(bian: 0, opponent: 1)
-      scored2 = as_player2(bian: 1, opponent: 0)
-      conceded2 = as_player2(bian: 0, opponent: 3)
+      expected = {
+        player1_got_goals_matches_count: [as_player1(bian: 2, opponent: 0)],
+        player1_gave_goals_matches_count: [as_player1(bian: 0, opponent: 1)],
+        player2_got_goals_matches_count: [as_player2(bian: 1, opponent: 0)],
+        player2_gave_goals_matches_count: [as_player2(bian: 0, opponent: 3)]
+      }
       as_player1(bian: 2, opponent: 1, season: 1)
       as_player2(bian: 1, opponent: 1, match: 4)
 
-      aggregate_failures do
-        expect(described_class.player1_got_goals_matches_count('Bian', 2, 3)).to contain_exactly(scored1)
-        expect(described_class.player1_gave_goals_matches_count('Bian', 2, 3)).to contain_exactly(conceded1)
-        expect(described_class.player2_got_goals_matches_count('Bian', 2, 3)).to contain_exactly(scored2)
-        expect(described_class.player2_gave_goals_matches_count('Bian', 2, 3)).to contain_exactly(conceded2)
-      end
+      actual = expected.keys.index_with { |scope| described_class.public_send(scope, 'Bian', 2, 3).to_a }
+      expect(actual).to eq(expected)
     end
   end
 end
