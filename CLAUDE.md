@@ -22,16 +22,15 @@ bin/rails db:migrate          # Run pending migrations
 Match CSVs, tournament CSVs and player images are gitignored, so a fresh clone has no data. Specs do not need them; they build records with FactoryBot.
 
 ```bash
-for f in db/csv/matches/*.csv; do basename "$f" .csv | bin/rails import:result_data; done
 for f in db/csv/tournaments/*.csv; do basename "$f" .csv | bin/rails import:tournaments_data; done
-bin/rails insert:season_number
+for f in db/csv/matches/*.csv; do basename "$f" .csv | bin/rails import:result_data && bin/rails insert:season_number; done
 ```
 
 - Each import task reads one date (`YYYYMMDD`) from stdin and loads `db/csv/{matches,tournaments}/YYYYMMDD.csv`.
 - `import:result_data` adds 7 hours to `match_date` to convert the source's times to JST, and stores the season/match numbers as 0.
 - Importing a date twice duplicates its results (no unique key) and fails with `ActiveRecord::RecordNotUnique` for tournaments.
 - Tournament CSVs for adjacent dates can repeat the same `[cup_name, season_number, rank]`. `Tournament.create!(list)` inserts row by row without a transaction, so such a file stops at the first repeated row: the rows before it are saved and the rows after it are not.
-- `insert:season_number` runs for each player in `tournaments`. It skips a player entirely when their count of unnumbered matches (season number 0) is not a multiple of 24, so running it once after importing every date at once skips most players.
+- `insert:season_number` runs for each player in `tournaments`, so import tournaments first. It skips a player entirely when their count of unnumbered matches (season number 0) is not a multiple of 24. Run it after each date of results: running it once after importing every date skips most players.
 
 ## Architecture
 
