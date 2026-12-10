@@ -9,6 +9,11 @@ RSpec.describe 'Players' do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('選手名鑑')
     end
+
+    it 'shows the page name in the title' do
+      get players_path
+      expect(response.parsed_body.at_css('title').text).to eq('選手名鑑 - Cyber Live Arena')
+    end
   end
 
   describe 'GET /players/:player1_name' do
@@ -65,6 +70,10 @@ RSpec.describe 'Players' do
 
     it 'shows a table for each of the three cools' do
       expect(response.parsed_body.css('table').size).to eq(3)
+    end
+
+    it 'shows the player name in the title' do
+      expect(response.parsed_body.at_css('title').text).to eq('Bianの成績 - Cyber Live Arena')
     end
 
     # 試合が無い試合番号は計算せず整数の0を入れているので、0.0ではなく0と表示される
