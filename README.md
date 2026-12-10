@@ -19,7 +19,7 @@ eサッカーの試合結果を検索したり、選手ごとの勝敗や得失�
 | ページネーション | Kaminari |
 | アセット | Sprockets |
 | テスト | RSpec, FactoryBot, SimpleCov |
-| 静的解析 | RuboCop（rubocop-rails, rubocop-rspec, rubocop-factory_bot） |
+| 静的解析 | RuboCop（rubocop-rails, rubocop-rspec, rubocop-factory_bot）、erb_lint |
 | セキュリティ | Brakeman, bundler-audit, CodeQL |
 | CI | GitHub Actions |
 | 開発環境 | Docker Compose（任意） |
@@ -205,10 +205,11 @@ bin/rails insert:season_number
 |---|---|
 | `bin/rubocop` | RuboCopでチェック |
 | `bin/rubocop -A` | RuboCopで自動修正 |
+| `bin/erb_lint --lint-all` | ビューのERBをチェック（タグの中のRubyは`.rubocop.yml`の設定でチェック） |
 | `bin/brakeman` | Brakemanで、脆弱性になりうるコードをチェック |
 | `bin/bundler-audit` | 使っているgemに既知の脆弱性が無いかをチェック |
 
-文字列は、式展開やエスケープが要らなければ単引用符で書きます。RuboCopは`db/schema.rb`もチェックします。Railsはマイグレーションを流すたびに`db/schema.rb`を二重引用符で書き出す（Dockerの起動時の`db:prepare`でも同じ）ので、そのあと`bin/rubocop -A db/schema.rb`で直してください。ビューのERBと`config/*.yml`の中のRubyはRuboCopがチェックしないので、手で単引用符にしてください。
+文字列は、式展開やエスケープが要らなければ単引用符で書きます。RuboCopは`db/schema.rb`もチェックします。Railsはマイグレーションを流すたびに`db/schema.rb`を二重引用符で書き出す（Dockerの起動時の`db:prepare`でも同じ）ので、そのあと`bin/rubocop -A db/schema.rb`で直してください。ビューのERBの中のRubyは`bin/erb_lint`がチェックします。`config/*.yml`の中のRubyはどちらもチェックしないので、手で単引用符にしてください。erb_lintの`--autocorrect`は、複数行にまたがる`<% %>`を壊すことがあるので、直した差分を確かめてください。
 
 `bin/brakeman`は、新しいバージョンのBrakemanが出ていると失敗します（`--ensure-latest`付きで実行するため）。`bundle update brakeman`で更新してください。
 
@@ -218,7 +219,7 @@ bin/rails insert:season_number
 
 GitHub Actionsでは、PRとmainへのpushごとに次のジョブを実行します。mainにマージするには、`lint`と`test`の成功が必要です。
 
-- `lint`：RuboCop、Brakeman、bundler-audit
+- `lint`：RuboCop、erb_lint、Brakeman、bundler-audit
 - `test`：MySQL 8.4のサービスコンテナに対してRSpecを実行
 - `coverage-comment`：行と分岐のカバレッジをPRにコメント。pushのたびに同じコメントを書き換えます
 

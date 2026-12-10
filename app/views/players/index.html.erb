@@ -4,14 +4,11 @@
   <button>戻る</button>
 <% end %>
 
-<%
-files = Dir.glob("#{Rails.root}/app/assets/images/*.png")
-files.each do |file|
-%>
+<% Rails.root.glob('app/assets/images/*.png').each do |file| %>
   <table border="0" align="left">
     <tr>
       <td>
-        <%= image_tag File.basename(file), :width => '200', :height => '200' %>
+        <%= image_tag File.basename(file), width: '200', height: '200' %>
       </td>
     </tr>
     <tr>
