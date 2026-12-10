@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+bin/rails server              # Start dev server on localhost:3000
+bin/ci                        # Run lint, security audits, and tests (same checks as CI)
+bundle exec rspec             # Run all tests
+bundle exec rspec spec/requests/players_spec.rb # Run single spec file
+bin/rubocop                   # Lint
+bin/rubocop -A                # Lint with auto-correct
+bin/rails db:setup            # Create dev + test DBs and load the schema (drops existing tables)
+bin/rails db:migrate          # Run pending migrations
+```
+
+`config/database.yml` connects as `root` with no password over the socket `/tmp/mysql.sock`. Override it with `DATABASE_URL=mysql2://root@127.0.0.1:3306` (no database name, so the per-environment names in `database.yml` are kept). Use `127.0.0.1`, not `localhost`: with `localhost`, mysql2 connects through the socket. When `DATABASE_URL` is set, `db:setup` does not create the test database; run `bin/rails db:test:prepare`.
+
+### Data import
+
+Match CSVs, tournament CSVs and player images are gitignored, so a fresh clone has no data. Specs do not need them; they build records with FactoryBot.
+
+```bash
+for f in db/csv/matches/*.csv; do basename "$f" .csv | bin/rails import:result_data; done
+for f in db/csv/tournaments/*.csv; do basename "$f" .csv | bin/rails import:tournaments_data; done
+bin/rails insert:season_number
+```
+
+- Each import task reads one date (`YYYYMMDD`) from stdin and loads `db/csv/{matches,tournaments}/YYYYMMDD.csv`.
+- `import:result_data` adds 7 hours to `match_date` to convert the source's times to JST, and stores the season/match numbers as 0.
+- Importing a date twice duplicates its results (no unique key) and fails with `ActiveRecord::RecordNotUnique` for tournaments.
+- Tournament CSVs for adjacent dates can repeat the same `[cup_name, season_number, rank]`. `Tournament.create!(list)` inserts row by row without a transaction, so such a file stops at the first repeated row: the rows before it are saved and the rows after it are not.
+- `insert:season_number` runs for each player in `tournaments`. It skips a player entirely when their count of unnumbered matches (season number 0) is not a multiple of 24, so running it once after importing every date at once skips most players.
+
+## Architecture
+
+Rails 8.1 monolith on MySQL 8.4. No authentication. Server-rendered ERB with Sprockets; search via Ransack, pagination via Kaminari. Time zone is `Asia/Tokyo` and the default locale is `ja`.
+
+### Domain Model
+
+- **Result** — one row per match. The two players are stored side by side as `player1_*` and `player2_*` columns, so per-player stats must query both sides and add them up (hence the paired `player1_*` / `player2_*` scopes). `player{1,2}_season_number` (cool, 1–3) and `player{1,2}_season_match_number` (match, 1–8) are per side and stay 0 until `insert:season_number` runs.
+- **Tournament** — standings per cup and season. Composite primary key `[cup_name, season_number, rank]`. Only `insert:season_number` reads it, to get the list of players.
+- There are no associations, foreign keys or secondary indexes.
+
+### Pages
+
+- `/results` and `/results/search` render the same list: newest first, 20 per page.
+- `/players` lists the PNG files in `app/assets/images/`. The file name without the extension is the player name.
+- `/players/:player1_name` shows one player's stats. The param is the player's name whichever side they played on.
+- The player page runs many `count`/`sum` queries (every cool × match). `spec/requests/players_spec.rb` pins every number on the page, so keep it passing when changing how the page is computed.
+
+### Key Patterns
+
+- `Result.ransackable_attributes` is an allowlist: the `q` params become query conditions as they are, so only add columns that the search form uses.
+- `insert:season_number` numbers matches in the order MySQL returns them. The query has no `ORDER BY`, so it relies on primary key order, which is why CSVs must be imported oldest first. Adding indexes to `results` can change that order: add an explicit order to the task when touching either.
+- The test environment uses `config.action_dispatch.show_exceptions = :rescuable`.
+- RuboCop uses `plugins:` syntax (not `require:`). Applied migrations (`db/migrate/2022*`) are excluded from `Rails/NotNullColumn` and `Rails/BulkChangeTable`; do not rewrite them.
+- CI runs Brakeman without `--ensure-latest`, unlike `bin/brakeman`, so a new Brakeman release does not fail CI before Dependabot updates it.
