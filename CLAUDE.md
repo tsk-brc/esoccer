@@ -40,8 +40,9 @@ for f in db/csv/matches/*.csv; do basename "$f" .csv | bin/rails import:result_d
 
 - Each import task reads one date (`YYYYMMDD`) from stdin and loads `db/csv/{matches,tournaments}/YYYYMMDD.csv`.
 - `import:result_data` adds 7 hours to `match_date` to convert the source's times to JST, and stores the season/match numbers as 0.
-- Both import tasks use `insert_all`, so importing a date again skips rows that already exist (results by the unique index on `[match_date, player1_name, player2_name]`, tournaments by the primary key) and each file is saved in one `INSERT`: if any row fails, none of that file is saved.
-- Tournament CSVs for adjacent dates can contain different cups with the same `[cup_name, season_number, rank]`, so tournaments also store `played_on` (the CSV date) as part of the primary key. One file can also contain two different cups with the same `[cup_name, season_number]`: the task imports the first one and skips every row of the second, so their standings are not mixed.
+- Importing a date again is safe. `import:result_data` skips matches that already exist (unique index on `[match_date, player1_name, player2_name]`). `import:tournaments_data` deletes that date's rows (`played_on`, the CSV date) and inserts the whole file in one transaction, so a corrected CSV replaces the old rows.
+- Each file is saved with one `insert_all`: if any row fails, none of that file is saved (and for tournaments the deleted rows come back).
+- Tournament CSVs contain different cups with the same `[cup_name, season_number, rank]`, both across adjacent dates and within one file, so tournaments have an `id` primary key and no unique key.
 - `insert:season_number` runs for each player in `tournaments`, so import tournaments first. It skips a player entirely when their count of unnumbered matches (season number 0) is not a multiple of 24. Run it after each date of results: running it once after importing every date skips most players.
 
 ## Architecture
@@ -51,8 +52,8 @@ Rails 8.1 monolith on MySQL 8.4. No authentication. Server-rendered ERB with Spr
 ### Domain Model
 
 - **Result** — one row per match. The two players are stored side by side as `player1_*` and `player2_*` columns, so per-player stats must query both sides and add them up (hence the paired `player1_*` / `player2_*` scopes). `player{1,2}_season_number` (cool, 1–3) and `player{1,2}_season_match_number` (match, 1–8) are per side and stay 0 until `insert:season_number` runs.
-- **Tournament** — standings per cup and season. Composite primary key `[played_on, cup_name, season_number, rank]`. Only `insert:season_number` reads it, to get the list of players.
-- There are no associations, foreign keys or secondary indexes.
+- **Tournament** — standings per cup and season. `played_on` is the date of the CSV it came from. Only `insert:season_number` reads it, to get the list of players.
+- There are no associations or foreign keys. The only secondary index is the unique index on `results` `[match_date, player1_name, player2_name]`, used by the import to skip matches that already exist.
 
 ### Pages
 

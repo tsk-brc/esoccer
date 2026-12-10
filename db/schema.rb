@@ -33,8 +33,7 @@ ActiveRecord::Schema[8.1].define(version: 20_261_210_092_447) do
             name: 'index_results_on_match_date_and_player1_name_and_player2_name', unique: true
   end
 
-  create_table 'tournaments', primary_key: %w[played_on cup_name season_number rank], charset: 'utf8mb4',
-                              collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|
+  create_table 'tournaments', charset: 'utf8mb4', collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|
     t.string 'cup_name', null: false
     t.integer 'season_number', default: 0, null: false
     t.integer 'rank', null: false

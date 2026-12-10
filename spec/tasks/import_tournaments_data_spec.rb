@@ -28,6 +28,12 @@ RSpec.describe 'import:tournaments_data', type: :task do
 
   before { Rails.application.load_tasks if Rake::Task.tasks.empty? }
 
+  def create_tournament(played_on, player_name)
+    Tournament.create!(played_on:, cup_name: 'England Cup', season_number: 22, rank: 1,
+                       player_name:, team_name: 'Chelsea', wins: 0, draws: 0, losses: 0,
+                       got_goals: 0, gave_goals: 0, points: 0)
+  end
+
   def run_task
     allow($stdin).to receive(:gets).and_return("#{date}\n")
     Rake::Task['import:tournaments_data'].reenable
@@ -41,15 +47,16 @@ RSpec.describe 'import:tournaments_data', type: :task do
   end
 
   it 'imports a cup whose name, season and rank are the same as a cup on another date' do
-    Tournament.create!(played_on: Date.new(1998, 12, 31), cup_name: 'England Cup', season_number: 22, rank: 1,
-                       player_name: 'PlayerC', team_name: 'Chelsea', wins: 0, draws: 0, losses: 0,
-                       got_goals: 0, gave_goals: 0, points: 0)
+    create_tournament(Date.new(1998, 12, 31), 'PlayerC')
     expect { run_task }.to change(Tournament, :count).from(1).to(3)
   end
 
-  it 'skips rows that are already imported' do
+  it 'replaces the rows of the date when the date is imported again' do
+    create_tournament(Date.new(1998, 12, 31), 'PlayerC')
+    create_tournament(Date.new(1999, 1, 1), 'PlayerOld')
     run_task
     expect { run_task }.not_to change(Tournament, :count)
+    expect(Tournament.order(:played_on, :rank).pluck(:player_name)).to eq(%w[PlayerC PlayerA PlayerB])
   end
 
   context 'when the file has two cups with the same name and season' do
@@ -65,10 +72,10 @@ RSpec.describe 'import:tournaments_data', type: :task do
       CSV
     end
 
-    it 'imports only the cup that comes first without mixing in the other' do
+    it 'imports both cups' do
       run_task
-      expect(Tournament.where(cup_name: 'Europa League').order(:rank).pluck(:player_name)).to eq(%w[PlayerA PlayerB])
-      expect(Tournament.where(cup_name: 'England Cup').pluck(:player_name)).to eq(%w[PlayerC])
+      expect(Tournament.where(cup_name: 'Europa League').order(:id).pluck(:player_name))
+        .to eq(%w[PlayerA PlayerB PlayerD PlayerE PlayerF])
     end
   end
 
@@ -81,12 +88,13 @@ RSpec.describe 'import:tournaments_data', type: :task do
       CSV
     end
 
-    it 'imports no row of the file' do
+    it 'imports no row of the file and keeps the rows imported before' do
+      create_tournament(Date.new(1999, 1, 1), 'PlayerOld')
       allow($stdin).to receive(:gets).and_return("#{date}\n")
       Rake::Task['import:tournaments_data'].reenable
       expect { Rake::Task['import:tournaments_data'].invoke }.to raise_error(ActiveRecord::NotNullViolation)
         .and output.to_stdout
-      expect(Tournament.count).to eq(0)
+      expect(Tournament.pluck(:player_name)).to eq(%w[PlayerOld])
     end
   end
 end
