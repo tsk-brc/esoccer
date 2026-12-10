@@ -72,6 +72,15 @@ RSpec.describe 'Players' do
       expect(response.parsed_body.css('table').size).to eq(3)
     end
 
+    it 'reads the results with one query for each side' do
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+        get player_path(player1_name: 'Bian')
+      end
+      expect(queries.size).to eq(2)
+    end
+
     it 'shows the player name in the title' do
       expect(response.parsed_body.at_css('title').text).to eq('Bianの成績 - Cyber Live Arena')
     end
@@ -115,9 +124,13 @@ RSpec.describe 'Players' do
   end
 
   describe 'GET /players/:player1_name for a player without results' do
-    it 'returns success' do
+    it 'shows 0 instead of NaN for the overall record' do
       get player_path(player1_name: 'Nobody')
       expect(response).to have_http_status(:ok)
+      expect(response.body).to include('0 勝 0 負 0 分(WIN率: 0% Double Chance率:0%)')
+      expect(response.body).to include('1試合あたりの得点数: 0')
+      expect(response.body).to include('1試合あたりの失点数: 0')
+      expect(response.body).not_to include('NaN')
     end
   end
 end

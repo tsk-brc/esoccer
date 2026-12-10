@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 20_261_210_092_447) do
+ActiveRecord::Schema[8.1].define(version: 20_261_210_104_434) do
   create_table 'results', charset: 'utf8mb4', collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|
     t.datetime 'match_date', null: false
     t.string 'player1_name', null: false
@@ -31,6 +31,8 @@ ActiveRecord::Schema[8.1].define(version: 20_261_210_092_447) do
     t.integer 'player2_season_match_number', null: false
     t.index %w[match_date player1_name player2_name],
             name: 'index_results_on_match_date_and_player1_name_and_player2_name', unique: true
+    t.index ['player1_name'], name: 'index_results_on_player1_name'
+    t.index ['player2_name'], name: 'index_results_on_player2_name'
   end
 
   create_table 'tournaments', charset: 'utf8mb4', collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|

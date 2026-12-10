@@ -52,16 +52,16 @@ Rails 8.1 monolith on MySQL 8.4. No authentication. Server-rendered ERB with Spr
 
 ### Domain Model
 
-- **Result** — one row per match. The two players are stored side by side as `player1_*` and `player2_*` columns, so per-player stats must query both sides and add them up (hence the paired `player1_*` / `player2_*` scopes). `player{1,2}_season_number` (cool, 1–3) and `player{1,2}_season_match_number` (match, 1–8) are per side and stay 0 until `insert:season_number` runs.
+- **Result** — one row per match. The two players are stored side by side as `player1_*` and `player2_*` columns, so per-player stats must query both sides and add them up. `player{1,2}_season_number` (cool, 1–3) and `player{1,2}_season_match_number` (match, 1–8) are per side and stay 0 until `insert:season_number` runs.
 - **Tournament** — standings per cup and season. `played_on` is the date of the CSV it came from. Only `insert:season_number` reads it, to get the list of players.
-- There are no associations or foreign keys. The only secondary index is the unique index on `results` `[match_date, player1_name, player2_name]`, used by the import to skip matches that already exist.
+- There are no associations or foreign keys. `results` has a unique index on `[match_date, player1_name, player2_name]`, used by the import to skip matches that already exist, and one index each on `player1_name` and `player2_name`, used by the player page and `insert:season_number`.
 
 ### Pages
 
 - `/results` and `/results/search` render the same list: newest first, 20 per page.
 - `/players` lists the PNG files in `app/assets/images/`. The file name without the extension is the player name.
 - `/players/:player1_name` shows one player's stats. The param is the player's name whichever side they played on.
-- The player page runs many `count`/`sum` queries (every cool × match). `spec/requests/players_spec.rb` pins every number on the page, so keep it passing when changing how the page is computed.
+- The player page is computed by `PlayerStats`: one query per side (`player1_*` and `player2_*`) grouped by that side's cool and match number, added up in Ruby. Matches with cool 0 count only toward the overall record. `spec/requests/players_spec.rb` pins every number on the page and the number of queries, so keep it passing when changing how the page is computed.
 
 ### Key Patterns
 
