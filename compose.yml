@@ -1,0 +1,33 @@
+services:
+  # 手元で動かしているMySQLの3306とぶつからないよう、ポートはホストに公開しない
+  db:
+    image: mysql:8.4
+    environment:
+      # Railsはパスワードなしのrootで接続する設定なので、それに合わせる
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 初回の初期化中に立ち上がる一時的なサーバーはsocketでしか受け付けない。TCPでpingして、初期化が終わるまでwebを待たせる
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build: .
+    # 3000・3001はほかのアプリの既定と重なりやすいので使わない。変えるときはPORTも合わせる
+    ports:
+      - "6005:6005"
+    environment:
+      PORT: "6005"
+      # DATABASE_URLで渡すと、db:prepareがテスト用のDBを作らない。ホストだけを渡し、DB名は環境ごとの設定に任せる
+      DB_HOST: db
+    volumes:
+      - .:/rails
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

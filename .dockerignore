@@ -1,0 +1,29 @@
+/.git/
+/.github/
+/.bundle
+/.env*
+
+# 鍵をイメージに入れないため。開発ではbind mountしたものが使われる
+/config/master.key
+/config/credentials/*.key
+
+# 取り込むCSVと選手の画像はリポジトリの外のデータなので、イメージに入れない。開発ではbind mountしたものが使われる
+/db/csv/matches/*.csv
+/db/csv/tournaments/*.csv
+/app/assets/images/*.png
+
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+/tmp/pids/*
+!/tmp/pids/.keep
+/storage/*
+!/storage/.keep
+/tmp/storage/*
+!/tmp/storage/.keep
+
+/coverage
+/public/assets
+/Dockerfile*
+/compose.yml

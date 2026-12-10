@@ -22,6 +22,7 @@ eサッカーの試合結果を検索したり、選手ごとの勝敗や得失�
 | 静的解析 | RuboCop（rubocop-rails, rubocop-rspec, rubocop-factory_bot） |
 | セキュリティ | Brakeman, bundler-audit, CodeQL |
 | CI | GitHub Actions |
+| 開発環境 | Docker Compose（任意） |
 
 ## セットアップ
 
@@ -34,7 +35,13 @@ eサッカーの試合結果を検索したり、選手ごとの勝敗や得失�
 
 `config/database.yml`は、ユーザー`root`、パスワードなしで、socket（`/tmp/mysql.sock`）を使って接続する設定です。HomebrewでインストールしたMySQLなら、この設定のまま接続できます。
 
-パスワードを設定している場合や、TCPで接続する場合は、環境変数`DATABASE_URL`で接続先を上書きします。DB名を省くと、`config/database.yml`にある環境ごとのDB名（`esoccer_development`、`esoccer_test`）が使われます。
+ホストだけを変えるときは、環境変数`DB_HOST`を使います。ホストが`localhost`のときだけsocketを使い、それ以外のホストにはTCPで接続します。
+
+```bash
+export DB_HOST=127.0.0.1
+```
+
+パスワードも設定している場合は、環境変数`DATABASE_URL`で接続先を上書きします。DB名を省くと、`config/database.yml`にある環境ごとのDB名（`esoccer_development`、`esoccer_test`）が使われます。
 
 ```bash
 export DATABASE_URL=mysql2://root:password@127.0.0.1:3306
@@ -53,9 +60,49 @@ bin/rails db:setup
 bin/rails server
 ```
 
-<http://localhost:3000>を開くと、トップページが表示されます。下の手順でデータを取り込むまでは、試合結果一覧と選手名鑑は空です。
+<http://localhost:6005>を開くと、トップページが表示されます。下の手順でデータを取り込むまでは、試合結果一覧は空です。選手名鑑には、`app/assets/images/`に画像を置いた選手が並びます。
 
 `bin/rails db:setup`は、開発用とテスト用のDBを作り、テーブルを作成します。テーブルを作り直すので、データを取り込んだ後に実行すると、取り込んだデータが消えます。2回目以降にスキーマを更新するときは、`bin/rails db:migrate`を使ってください。
+
+### Dockerで起動する
+
+RubyやMySQLを手元に入れなくても、Docker（Docker Compose）があれば起動できます。
+
+```bash
+docker compose up
+```
+
+初回は、イメージのビルドと、開発用とテスト用のDBの作成まで自動で行います。起動したら<http://localhost:6005>を開きます。
+
+初回は、ブラウザで開けるようになるまで、下の`docker compose run`を実行しないでください。どちらのコンテナも起動時にDBを用意するので、空のDBに同時にテーブルを作ろうとして、片方が失敗します。
+
+テストやRailsのコマンドは、`web`コンテナで実行します。
+
+| コマンド | 内容 |
+|---|---|
+| `docker compose run --rm web rspec` | 全テストを実行 |
+| `docker compose run --rm web bin/ci` | CIと同じチェック |
+| `docker compose run --rm web bin/rails console` | Railsコンソール |
+
+データの取り込みも`web`コンテナで実行します。ソースコードと一緒に`db/csv/`と`app/assets/images/`もコンテナと共有しているので、手元に置いたCSVと画像がそのまま使えます。下の「取り込みの手順」と同じループを、1つのコンテナの中で実行します。
+
+```bash
+docker compose run --rm web bash -c 'for f in db/csv/tournaments/*.csv; do basename "$f" .csv | bin/rails import:tournaments_data; done; for f in db/csv/matches/*.csv; do basename "$f" .csv | bin/rails import:result_data && bin/rails insert:season_number; done'
+```
+
+1日分だけ取り込むときは、日付をパイプで渡します。
+
+```bash
+echo 20220101 | docker compose run --rm -T web bin/rails import:tournaments_data
+echo 20220101 | docker compose run --rm -T web bin/rails import:result_data
+docker compose run --rm web bin/rails insert:season_number
+```
+
+- ソースコードはコンテナと共有しているので、編集するとそのまま反映されます。
+- Gemfileを変えたときは、`docker compose build`でイメージを作り直してください。
+- DBを消して作り直すときは、`docker compose down -v`を実行してから起動し直します。
+- ポートは、手元で起動したときと同じ6005です。3000番はほかのアプリの既定と重なりやすいため使っていません。手元のサーバーと同時に起動するときは、どちらかのポートを変えてください（手元は`PORT=6006 bin/rails server`のように指定できます）。
+- DBのポートは手元のマシンに公開していないので、手元のMySQLともぶつかりません。
 
 ## データの取り込み
 

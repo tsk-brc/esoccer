@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-bin/rails server              # Start dev server on localhost:3000
+bin/rails server              # Start dev server on localhost:6005 (port 3000 is avoided on purpose)
 bin/ci                        # Run lint, security audits, and tests (same checks as CI)
 bundle exec rspec             # Run all tests
 bundle exec rspec spec/requests/players_spec.rb # Run single spec file
@@ -15,7 +15,19 @@ bin/rails db:setup            # Create dev + test DBs and load the schema (drops
 bin/rails db:migrate          # Run pending migrations
 ```
 
-`config/database.yml` connects as `root` with no password over the socket `/tmp/mysql.sock`. Override it with `DATABASE_URL=mysql2://root@127.0.0.1:3306` (no database name, so the per-environment names in `database.yml` are kept). Use `127.0.0.1`, not `localhost`: with `localhost`, mysql2 connects through the socket. When `DATABASE_URL` is set, `db:setup` does not create the test database; run `bin/rails db:test:prepare`.
+`config/database.yml` connects as `root` with no password over the socket `/tmp/mysql.sock`. The host comes from `DB_HOST` (default `localhost`); mysql2 uses the socket only when the host is `localhost`, so `DB_HOST=127.0.0.1` (or `db` in Docker) connects over TCP and keeps the per-environment database names. `DATABASE_URL=mysql2://root@127.0.0.1:3306` (no database name) also works, but then `db:setup` and `db:prepare` do not create the test database; run `bin/rails db:test:prepare`.
+
+### Docker
+
+`compose.yml` runs Rails (`web`, port 6005) and MySQL 8.4 (`db`, not published to the host). The source, CSVs and images are bind-mounted. The entrypoint removes a stale pid file and runs `bin/rails db:prepare`, which creates both the development and test databases.
+
+```bash
+docker compose up                               # Build, prepare DBs and start on localhost:6005
+docker compose run --rm web rspec               # Run all tests in the container
+docker compose run --rm web bin/ci              # Same checks as CI
+docker compose build                            # Rebuild after changing the Gemfile
+docker compose down -v                          # Remove containers and the MySQL volume
+```
 
 ### Data import
 

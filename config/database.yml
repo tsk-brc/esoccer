@@ -16,6 +16,8 @@ default: &default
   username: root
   password:
   socket: /tmp/mysql.sock
+  # ホストがlocalhostのときはsocketでつなぎ、ほかのホストのときはsocketを使わずTCPでつなぐ
+  host: <%= ENV.fetch("DB_HOST", "localhost") %>
 
 development:
   <<: *default
