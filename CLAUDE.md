@@ -11,6 +11,7 @@ bundle exec rspec             # Run all tests
 bundle exec rspec spec/requests/players_spec.rb # Run single spec file
 bin/rubocop                   # Lint
 bin/rubocop -A                # Lint with auto-correct
+bin/erb_lint --lint-all       # Lint ERB views (runs RuboCop with .rubocop.yml on the Ruby inside tags)
 bin/rails db:setup            # Create dev + test DBs and load the schema (drops existing tables)
 bin/rails db:migrate          # Run pending migrations
 ```
@@ -67,5 +68,5 @@ Rails 8.1 monolith on MySQL 8.4. No authentication. Server-rendered ERB with Spr
 - `insert:season_number` numbers matches in the order MySQL returns them. The query has no `ORDER BY`, so it relies on primary key order, which is why CSVs must be imported oldest first. Adding indexes to `results` can change that order: add an explicit order to the task when touching either.
 - The test environment uses `config.action_dispatch.show_exceptions = :rescuable`.
 - RuboCop uses `plugins:` syntax (not `require:`). Applied migrations (`db/migrate/2022*`) are excluded from `Rails/NotNullColumn` and `Rails/BulkChangeTable`; do not rewrite them.
-- Strings use single quotes unless they need interpolation or escapes (`Style/StringLiterals: single_quotes`). RuboCop also checks `bin/` and `db/schema.rb`. Rails dumps the schema with double quotes whenever migrations run (including `db:prepare` in Docker), so run `bin/rubocop -A db/schema.rb` after migrating. RuboCop does not check Ruby in ERB views or `config/*.yml`: use single quotes there by hand.
+- Strings use single quotes unless they need interpolation or escapes (`Style/StringLiterals: single_quotes`). RuboCop also checks `bin/` and `db/schema.rb`. Rails dumps the schema with double quotes whenever migrations run (including `db:prepare` in Docker), so run `bin/rubocop -A db/schema.rb` after migrating. `bin/erb_lint` checks the Ruby in ERB views; nothing checks Ruby in `config/*.yml`, so use single quotes there by hand. erb_lint's `--autocorrect` can break multi-line `<% %>` blocks: check its diff.
 - CI runs Brakeman without `--ensure-latest`, unlike `bin/brakeman`, so a new Brakeman release does not fail CI before Dependabot updates it.

@@ -18,6 +18,7 @@ jobs:
         with:
           bundler-cache: true
       - run: bin/rubocop
+      - run: bin/erb_lint --lint-all
       # bin/brakemanは--ensure-latest付きで、新しいBrakemanが出ると更新するまで落ちるので、CIでは付けずに実行する
       - run: bundle exec brakeman --quiet --no-pager --exit-on-warn --exit-on-error
       - run: bin/bundler-audit
