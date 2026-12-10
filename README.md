@@ -208,6 +208,8 @@ bin/rails insert:season_number
 | `bin/brakeman` | Brakemanで、脆弱性になりうるコードをチェック |
 | `bin/bundler-audit` | 使っているgemに既知の脆弱性が無いかをチェック |
 
+文字列は、式展開やエスケープが要らなければ単引用符で書きます。RuboCopは`db/schema.rb`もチェックします。Railsはマイグレーションを流すたびに`db/schema.rb`を二重引用符で書き出す（Dockerの起動時の`db:prepare`でも同じ）ので、そのあと`bin/rubocop -A db/schema.rb`で直してください。ビューのERBと`config/*.yml`の中のRubyはRuboCopがチェックしないので、手で単引用符にしてください。
+
 `bin/brakeman`は、新しいバージョンのBrakemanが出ていると失敗します（`--ensure-latest`付きで実行するため）。`bundle update brakeman`で更新してください。
 
 ## CI
