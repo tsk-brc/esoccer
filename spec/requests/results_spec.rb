@@ -43,6 +43,18 @@ RSpec.describe 'Results' do
       get results_path
       expect(response.parsed_body.at_css('title').text).to eq('試合結果一覧 - Cyber Live Arena')
     end
+
+    it 'links each search label to its input' do
+      get results_path
+      form = response.parsed_body.at_css('form')
+      linked = form.css('label').map { |label| [label.text, form.at_css("input##{label['for']}")&.[]('name')] }
+      expect(linked).to eq([
+                             %w[プレイヤー1 q[player1_name_or_player2_name_cont]],
+                             %w[プレイヤー2 q[player2_name_or_player1_name_cont]],
+                             %w[チーム1 q[player1_team_or_player2_team_cont]],
+                             %w[チーム2 q[player2_team_or_player1_team_cont]]
+                           ])
+    end
   end
 
   describe 'GET /results/search' do
