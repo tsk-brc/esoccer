@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 20_220_222_005_153) do
+ActiveRecord::Schema[8.1].define(version: 20_261_210_092_447) do
   create_table 'results', charset: 'utf8mb4', collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|
     t.datetime 'match_date', null: false
     t.string 'player1_name', null: false
@@ -29,10 +29,11 @@ ActiveRecord::Schema[7.0].define(version: 20_220_222_005_153) do
     t.integer 'player1_season_match_number', null: false
     t.integer 'player2_season_number', null: false
     t.integer 'player2_season_match_number', null: false
+    t.index %w[match_date player1_name player2_name],
+            name: 'index_results_on_match_date_and_player1_name_and_player2_name', unique: true
   end
 
-  create_table 'tournaments', primary_key: %w[cup_name season_number rank], charset: 'utf8mb4',
-                              collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|
+  create_table 'tournaments', charset: 'utf8mb4', collation: 'utf8mb4_0900_ai_ci', force: :cascade do |t|
     t.string 'cup_name', null: false
     t.integer 'season_number', default: 0, null: false
     t.integer 'rank', null: false
@@ -46,5 +47,6 @@ ActiveRecord::Schema[7.0].define(version: 20_220_222_005_153) do
     t.integer 'wins', null: false
     t.integer 'draws', null: false
     t.integer 'losses', null: false
+    t.date 'played_on', null: false
   end
 end

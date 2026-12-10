@@ -5,10 +5,10 @@ namespace :insert do
     players = Tournament.distinct.pluck(:player_name)
     players.each do |player|
       player_name = File.basename(player, '.*')
+      # クールは1試合ごとに1→2→3と回るので、試合時間の順に振る。CSVの行は試合時間の順に並んでいない
       player_results = Result.where('(player1_season_number = 0 and player1_name = ?) or
-        (player2_season_number = 0 and player2_name = ?)', player_name, player_name)
-      match_count = Result.where('(player1_season_number = 0 and player1_name = ?) or
-        (player2_season_number = 0 and player2_name = ?)', player_name, player_name).count
+        (player2_season_number = 0 and player2_name = ?)', player_name, player_name).order(:match_date, :id).to_a
+      match_count = player_results.size
       # 試合数は必ず24の倍数でなければならない(1クール8試合 × 3クール)
       if match_count % 24 != 0
         puts "#{player_name}のレコード数が24の倍数ではないため処理が行えません。レコード数を確認してから再度実行してください"

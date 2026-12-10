@@ -40,8 +40,9 @@ for f in db/csv/matches/*.csv; do basename "$f" .csv | bin/rails import:result_d
 
 - Each import task reads one date (`YYYYMMDD`) from stdin and loads `db/csv/{matches,tournaments}/YYYYMMDD.csv`.
 - `import:result_data` adds 7 hours to `match_date` to convert the source's times to JST, and stores the season/match numbers as 0.
-- Importing a date twice duplicates its results (no unique key) and fails with `ActiveRecord::RecordNotUnique` for tournaments.
-- Tournament CSVs for adjacent dates can repeat the same `[cup_name, season_number, rank]`. `Tournament.create!(list)` inserts row by row without a transaction, so such a file stops at the first repeated row: the rows before it are saved and the rows after it are not.
+- Importing a date again is safe. `import:result_data` skips matches that already exist (unique index on `[match_date, player1_name, player2_name]`). `import:tournaments_data` deletes that date's rows (`played_on`, the CSV date) and inserts the whole file in one transaction, so a corrected CSV replaces the old rows.
+- Each file is saved with one `insert_all`: if any row fails, none of that file is saved (and for tournaments the deleted rows come back).
+- Tournament CSVs contain different cups with the same `[cup_name, season_number, rank]`, both across adjacent dates and within one file, so tournaments have an `id` primary key and no unique key.
 - `insert:season_number` runs for each player in `tournaments`, so import tournaments first. It skips a player entirely when their count of unnumbered matches (season number 0) is not a multiple of 24. Run it after each date of results: running it once after importing every date skips most players.
 
 ## Architecture
@@ -51,8 +52,8 @@ Rails 8.1 monolith on MySQL 8.4. No authentication. Server-rendered ERB with Spr
 ### Domain Model
 
 - **Result** — one row per match. The two players are stored side by side as `player1_*` and `player2_*` columns, so per-player stats must query both sides and add them up (hence the paired `player1_*` / `player2_*` scopes). `player{1,2}_season_number` (cool, 1–3) and `player{1,2}_season_match_number` (match, 1–8) are per side and stay 0 until `insert:season_number` runs.
-- **Tournament** — standings per cup and season. Composite primary key `[cup_name, season_number, rank]`. Only `insert:season_number` reads it, to get the list of players.
-- There are no associations, foreign keys or secondary indexes.
+- **Tournament** — standings per cup and season. `played_on` is the date of the CSV it came from. Only `insert:season_number` reads it, to get the list of players.
+- There are no associations or foreign keys. The only secondary index is the unique index on `results` `[match_date, player1_name, player2_name]`, used by the import to skip matches that already exist.
 
 ### Pages
 
@@ -64,7 +65,7 @@ Rails 8.1 monolith on MySQL 8.4. No authentication. Server-rendered ERB with Spr
 ### Key Patterns
 
 - `Result.ransackable_attributes` is an allowlist: the `q` params become query conditions as they are, so only add columns that the search form uses.
-- `insert:season_number` numbers matches in the order MySQL returns them. The query has no `ORDER BY`, so it relies on primary key order, which is why CSVs must be imported oldest first. Adding indexes to `results` can change that order: add an explicit order to the task when touching either.
+- `insert:season_number` numbers each player's unnumbered matches ordered by `match_date` (then `id`), because the cool cycles 1→2→3 on every match and the CSV rows are not in time order. It only numbers matches that are unnumbered when it runs, so import results oldest first.
 - The test environment uses `config.action_dispatch.show_exceptions = :rescuable`.
 - RuboCop uses `plugins:` syntax (not `require:`). Applied migrations (`db/migrate/2022*`) are excluded from `Rails/NotNullColumn` and `Rails/BulkChangeTable`; do not rewrite them.
 - CI runs Brakeman without `--ensure-latest`, unlike `bin/brakeman`, so a new Brakeman release does not fail CI before Dependabot updates it.
