@@ -22,7 +22,7 @@ worker_timeout 3600 if ENV.fetch('RAILS_ENV', 'development') == 'development'
 if ENV.fetch('RAILS_ENV', 'development') == 'production'
   port ENV.fetch('PORT', 3000), ENV.fetch('PUMA_BIND_HOST', '0.0.0.0')
 else
-  # 3000はほかのアプリの開発サーバーの既定と重なりやすいので使わない。Dockerで公開するポートと合わせている
+  # 3000はほかのアプリの開発サーバーの既定と重なりやすいので使わない
   port ENV.fetch('PORT', 6005)
 end
 
