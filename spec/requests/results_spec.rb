@@ -38,6 +38,11 @@ RSpec.describe 'Results' do
       get results_path
       expect(response.body).to include('対象データがありません。')
     end
+
+    it 'shows the page name in the title' do
+      get results_path
+      expect(response.parsed_body.at_css('title').text).to eq('試合結果一覧 - Cyber Live Arena')
+    end
   end
 
   describe 'GET /results/search' do
